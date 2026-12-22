@@ -1,0 +1,156 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and evaluation preferences for Evalora AI.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "roleTitle": { "type": "string", "maxLength": 80 },
+        "organization": { "type": "string", "maxLength": 100 },
+        "themePreference": { "type": "string", "enum": ["light", "dark", "system"] },
+        "defaultCriteria": { "type": "array" },
+        "strictness": { "type": "string", "enum": ["balanced", "strict", "lenient"] },
+        "autoSave": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "displayName", "email", "photoURL", "roleTitle", "organization",
+        "themePreference", "defaultCriteria", "strictness", "autoSave", "createdAt", "updatedAt"
+      ]
+    },
+    "EvaluationTemplate": {
+      "title": "EvaluationTemplate",
+      "description": "Reusable custom rubric template with weighted built-in and custom criteria totaling 100%.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 400 },
+        "strictness": { "type": "string", "enum": ["balanced", "strict", "lenient"] },
+        "criteria": { "type": "array", "description": "1 to 10 criteria objects with key, label, description, and numeric weight summing to 100." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "description", "strictness", "criteria", "createdAt", "updatedAt"]
+    },
+    "Evaluation": {
+      "title": "Evaluation",
+      "description": "Saved single AI response evaluation with optional custom criteria, flagged excerpts, and human review.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "prompt": { "type": "string", "minLength": 1, "maxLength": 8000 },
+        "responseText": { "type": "string", "minLength": 1, "maxLength": 16000 },
+        "modelLabel": { "type": "string", "maxLength": 80 },
+        "selectedCriteria": { "type": "array" },
+        "accuracyScore": { "type": "number" },
+        "relevanceScore": { "type": "number" },
+        "clarityScore": { "type": "number" },
+        "completenessScore": { "type": "number" },
+        "helpfulnessScore": { "type": "number" },
+        "accuracyReason": { "type": "string", "maxLength": 1200 },
+        "relevanceReason": { "type": "string", "maxLength": 1200 },
+        "clarityReason": { "type": "string", "maxLength": 1200 },
+        "completenessReason": { "type": "string", "maxLength": 1200 },
+        "helpfulnessReason": { "type": "string", "maxLength": 1200 },
+        "overallScore": { "type": "number" },
+        "verdict": { "type": "string", "enum": ["strong", "adequate", "needs_improvement"] },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "weaknesses": { "type": "array" },
+        "suggestions": { "type": "array" },
+        "disclaimer": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "strictness": { "type": "string", "enum": ["balanced", "strict", "lenient"] },
+        "templateName": { "type": "string", "maxLength": 100 },
+        "criterionResults": { "type": "array" },
+        "flaggedExcerpts": { "type": "array" },
+        "reviewStatus": { "type": "string", "enum": ["pending", "agreed", "adjusted", "disagreed"] },
+        "humanOverallScore": { "type": "number" },
+        "humanCriterionScores": { "type": "object" },
+        "humanComment": { "type": "string", "maxLength": 1500 },
+        "reviewedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "title", "prompt", "responseText", "modelLabel", "selectedCriteria",
+        "accuracyScore", "relevanceScore", "clarityScore", "completenessScore", "helpfulnessScore",
+        "accuracyReason", "relevanceReason", "clarityReason", "completenessReason", "helpfulnessReason",
+        "overallScore", "verdict", "summary", "weaknesses", "suggestions", "disclaimer", "strictness", "createdAt"
+      ]
+    },
+    "Comparison": {
+      "title": "Comparison",
+      "description": "Saved side-by-side AI response comparison supporting custom rubrics and blind comparison.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "prompt": { "type": "string", "minLength": 1, "maxLength": 8000 },
+        "labelA": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "labelB": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "responseA": { "type": "string", "minLength": 1, "maxLength": 16000 },
+        "responseB": { "type": "string", "minLength": 1, "maxLength": 16000 },
+        "selectedCriteria": { "type": "array" },
+        "overallScoreA": { "type": "number" },
+        "overallScoreB": { "type": "number" },
+        "accuracyScoreA": { "type": "number" },
+        "relevanceScoreA": { "type": "number" },
+        "clarityScoreA": { "type": "number" },
+        "completenessScoreA": { "type": "number" },
+        "helpfulnessScoreA": { "type": "number" },
+        "accuracyScoreB": { "type": "number" },
+        "relevanceScoreB": { "type": "number" },
+        "clarityScoreB": { "type": "number" },
+        "completenessScoreB": { "type": "number" },
+        "helpfulnessScoreB": { "type": "number" },
+        "strengthsA": { "type": "array" },
+        "weaknessesA": { "type": "array" },
+        "strengthsB": { "type": "array" },
+        "weaknessesB": { "type": "array" },
+        "winner": { "type": "string", "enum": ["A", "B", "tie"] },
+        "winnerReason": { "type": "string", "minLength": 1, "maxLength": 2500 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "disclaimer": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "strictness": { "type": "string", "enum": ["balanced", "strict", "lenient"] },
+        "templateName": { "type": "string", "maxLength": 100 },
+        "criterionResults": { "type": "array" },
+        "blindMode": { "type": "boolean" },
+        "humanPick": { "type": "string", "enum": ["", "A", "B", "tie"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "title", "prompt", "labelA", "labelB", "responseA", "responseB", "selectedCriteria",
+        "overallScoreA", "overallScoreB",
+        "accuracyScoreA", "relevanceScoreA", "clarityScoreA", "completenessScoreA", "helpfulnessScoreA",
+        "accuracyScoreB", "relevanceScoreB", "clarityScoreB", "completenessScoreB", "helpfulnessScoreB",
+        "strengthsA", "weaknessesA", "strengthsB", "weaknessesB",
+        "winner", "winnerReason", "summary", "disclaimer", "strictness", "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and preferences; owner-only read/write."
+    },
+    "/templates/{templateId}": {
+      "schema": { "$ref": "#/entities/EvaluationTemplate" },
+      "description": "Reusable custom evaluation rubric templates scoped by ownerId."
+    },
+    "/evaluations/{evaluationId}": {
+      "schema": { "$ref": "#/entities/Evaluation" },
+      "description": "Saved evaluations scoped by ownerId with immutable AI scores and owner human-review updates."
+    },
+    "/comparisons/{comparisonId}": {
+      "schema": { "$ref": "#/entities/Comparison" },
+      "description": "Saved response comparisons scoped by ownerId with optional blind comparison vote."
+    }
+  }
+}

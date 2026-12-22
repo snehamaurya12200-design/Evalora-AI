@@ -1,0 +1,6 @@
+{
+  "name": "Evalora AI",
+  "description": "Assess, compare, and analyze AI-generated responses across accuracy, relevance, clarity, completeness, and helpfulness.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

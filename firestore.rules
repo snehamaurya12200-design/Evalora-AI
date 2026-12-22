@@ -1,0 +1,346 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Shared Security Primitives ----------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidCriteriaList(val) {
+      return val is list
+        && val.size() >= 1
+        && val.size() <= 10
+        && (val.size() == 0 || (val[0] is string && val[0].size() >= 1 && val[0].size() <= 64));
+    }
+
+    function isValidTemplateCriteria(val) {
+      return val is list
+        && val.size() >= 1
+        && val.size() <= 10
+        && val[0] is map
+        && val[0].keys().hasAll(['key', 'label', 'description', 'weight'])
+        && val[0].keys().hasOnly(['key', 'label', 'description', 'weight']);
+    }
+
+    function isValidCriterionResults(val) {
+      return val is list
+        && val.size() <= 10
+        && (val.size() == 0 || val[0] is map);
+    }
+
+    function isValidFlaggedExcerpts(val) {
+      return val is list
+        && val.size() <= 12
+        && (val.size() == 0 || val[0] is map);
+    }
+
+    function isValidStringArray(val, maxItems) {
+      return val is list
+        && val.size() <= maxItems
+        && (val.size() == 0 || (val[0] is string && val[0].size() <= 500));
+    }
+
+    function isValidCriterionScore(val) {
+      return (val is int || val is float) && val >= -1 && val <= 10;
+    }
+
+    function isValidOverallScore(val) {
+      return (val is int || val is float) && val >= 0 && val <= 100;
+    }
+
+    function isValidOptionalOverallScore(val) {
+      return (val is int || val is float) && val >= -1 && val <= 100;
+    }
+
+    function isValidStrictness(val) {
+      return val in ['balanced', 'strict', 'lenient'];
+    }
+
+    function isValidVerdict(val) {
+      return val in ['strong', 'adequate', 'needs_improvement'];
+    }
+
+    function isValidReviewStatus(val) {
+      return val in ['pending', 'agreed', 'adjusted', 'disagreed'];
+    }
+
+    function isValidTheme(val) {
+      return val in ['light', 'dark', 'system'];
+    }
+
+    function isValidHttpsOrEmpty(val) {
+      return val is string
+        && val.size() <= 500
+        && (val == '' || val.matches('^https://.*'));
+    }
+
+    // ---------- Entity Validation Blueprints ----------
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'ownerId', 'displayName', 'email', 'photoURL', 'roleTitle', 'organization',
+          'themePreference', 'defaultCriteria', 'strictness', 'autoSave', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'displayName', 'email', 'photoURL', 'roleTitle', 'organization',
+          'themePreference', 'defaultCriteria', 'strictness', 'autoSave', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidString(data.displayName, 0, 100)
+        && isValidString(data.email, 3, 200)
+        && isValidHttpsOrEmpty(data.photoURL)
+        && isValidString(data.roleTitle, 0, 80)
+        && isValidString(data.organization, 0, 100)
+        && isValidTheme(data.themePreference)
+        && isValidCriteriaList(data.defaultCriteria)
+        && isValidStrictness(data.strictness)
+        && data.autoSave is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTemplate(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'description', 'strictness', 'criteria', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'description', 'strictness', 'criteria', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidString(data.name, 1, 100)
+        && isValidString(data.description, 0, 400)
+        && isValidStrictness(data.strictness)
+        && isValidTemplateCriteria(data.criteria)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEvaluation(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'prompt', 'responseText', 'modelLabel', 'selectedCriteria',
+          'accuracyScore', 'relevanceScore', 'clarityScore', 'completenessScore', 'helpfulnessScore',
+          'accuracyReason', 'relevanceReason', 'clarityReason', 'completenessReason', 'helpfulnessReason',
+          'overallScore', 'verdict', 'summary', 'weaknesses', 'suggestions', 'disclaimer', 'strictness', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'prompt', 'responseText', 'modelLabel', 'selectedCriteria',
+          'accuracyScore', 'relevanceScore', 'clarityScore', 'completenessScore', 'helpfulnessScore',
+          'accuracyReason', 'relevanceReason', 'clarityReason', 'completenessReason', 'helpfulnessReason',
+          'overallScore', 'verdict', 'summary', 'weaknesses', 'suggestions', 'disclaimer', 'strictness', 'createdAt',
+          'templateName', 'criterionResults', 'flaggedExcerpts',
+          'reviewStatus', 'humanOverallScore', 'humanCriterionScores', 'humanComment', 'reviewedAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidString(data.title, 1, 140)
+        && isValidString(data.prompt, 1, 8000)
+        && isValidString(data.responseText, 1, 16000)
+        && isValidString(data.modelLabel, 0, 80)
+        && isValidCriteriaList(data.selectedCriteria)
+        && isValidCriterionScore(data.accuracyScore)
+        && isValidCriterionScore(data.relevanceScore)
+        && isValidCriterionScore(data.clarityScore)
+        && isValidCriterionScore(data.completenessScore)
+        && isValidCriterionScore(data.helpfulnessScore)
+        && isValidString(data.accuracyReason, 0, 1200)
+        && isValidString(data.relevanceReason, 0, 1200)
+        && isValidString(data.clarityReason, 0, 1200)
+        && isValidString(data.completenessReason, 0, 1200)
+        && isValidString(data.helpfulnessReason, 0, 1200)
+        && isValidOverallScore(data.overallScore)
+        && isValidVerdict(data.verdict)
+        && isValidString(data.summary, 1, 2000)
+        && isValidStringArray(data.weaknesses, 10)
+        && isValidStringArray(data.suggestions, 10)
+        && isValidString(data.disclaimer, 1, 500)
+        && isValidStrictness(data.strictness)
+        && data.createdAt is timestamp
+        && (!('templateName' in data) || isValidString(data.templateName, 0, 100))
+        && (!('criterionResults' in data) || isValidCriterionResults(data.criterionResults))
+        && (!('flaggedExcerpts' in data) || isValidFlaggedExcerpts(data.flaggedExcerpts))
+        && (!('reviewStatus' in data) || isValidReviewStatus(data.reviewStatus))
+        && (!('humanOverallScore' in data) || isValidOptionalOverallScore(data.humanOverallScore))
+        && (!('humanCriterionScores' in data) || (data.humanCriterionScores is map && data.humanCriterionScores.size() <= 10))
+        && (!('humanComment' in data) || isValidString(data.humanComment, 0, 1500))
+        && (!('reviewedAt' in data) || data.reviewedAt is timestamp)
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidComparison(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'prompt', 'labelA', 'labelB', 'responseA', 'responseB', 'selectedCriteria',
+          'overallScoreA', 'overallScoreB',
+          'accuracyScoreA', 'relevanceScoreA', 'clarityScoreA', 'completenessScoreA', 'helpfulnessScoreA',
+          'accuracyScoreB', 'relevanceScoreB', 'clarityScoreB', 'completenessScoreB', 'helpfulnessScoreB',
+          'strengthsA', 'weaknessesA', 'strengthsB', 'weaknessesB',
+          'winner', 'winnerReason', 'summary', 'disclaimer', 'strictness', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'prompt', 'labelA', 'labelB', 'responseA', 'responseB', 'selectedCriteria',
+          'overallScoreA', 'overallScoreB',
+          'accuracyScoreA', 'relevanceScoreA', 'clarityScoreA', 'completenessScoreA', 'helpfulnessScoreA',
+          'accuracyScoreB', 'relevanceScoreB', 'clarityScoreB', 'completenessScoreB', 'helpfulnessScoreB',
+          'strengthsA', 'weaknessesA', 'strengthsB', 'weaknessesB',
+          'winner', 'winnerReason', 'summary', 'disclaimer', 'strictness', 'createdAt',
+          'templateName', 'criterionResults', 'blindMode', 'humanPick', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidString(data.title, 1, 140)
+        && isValidString(data.prompt, 1, 8000)
+        && isValidString(data.labelA, 1, 80)
+        && isValidString(data.labelB, 1, 80)
+        && isValidString(data.responseA, 1, 16000)
+        && isValidString(data.responseB, 1, 16000)
+        && isValidCriteriaList(data.selectedCriteria)
+        && isValidOverallScore(data.overallScoreA)
+        && isValidOverallScore(data.overallScoreB)
+        && isValidCriterionScore(data.accuracyScoreA)
+        && isValidCriterionScore(data.relevanceScoreA)
+        && isValidCriterionScore(data.clarityScoreA)
+        && isValidCriterionScore(data.completenessScoreA)
+        && isValidCriterionScore(data.helpfulnessScoreA)
+        && isValidCriterionScore(data.accuracyScoreB)
+        && isValidCriterionScore(data.relevanceScoreB)
+        && isValidCriterionScore(data.clarityScoreB)
+        && isValidCriterionScore(data.completenessScoreB)
+        && isValidCriterionScore(data.helpfulnessScoreB)
+        && isValidStringArray(data.strengthsA, 8)
+        && isValidStringArray(data.weaknessesA, 8)
+        && isValidStringArray(data.strengthsB, 8)
+        && isValidStringArray(data.weaknessesB, 8)
+        && data.winner in ['A', 'B', 'tie']
+        && isValidString(data.winnerReason, 1, 2500)
+        && isValidString(data.summary, 1, 2000)
+        && isValidString(data.disclaimer, 1, 500)
+        && isValidStrictness(data.strictness)
+        && data.createdAt is timestamp
+        && (!('templateName' in data) || isValidString(data.templateName, 0, 100))
+        && (!('criterionResults' in data) || isValidCriterionResults(data.criterionResults))
+        && (!('blindMode' in data) || data.blindMode is bool)
+        && (!('humanPick' in data) || data.humanPick in ['', 'A', 'B', 'tie'])
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    // ---------- /users/{userId} (PII isolated, owner-only) ----------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'photoURL', 'roleTitle', 'organization',
+          'themePreference', 'defaultCriteria', 'strictness', 'autoSave', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // ---------- /templates/{templateId} (Owner CRUD) ----------
+    match /templates/{templateId} {
+      allow get: if isValidId(templateId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(templateId)
+        && isValidTemplate(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(templateId)
+        && existing().ownerId == request.auth.uid
+        && isValidTemplate(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'description', 'strictness', 'criteria', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(templateId) && existing().ownerId == request.auth.uid;
+    }
+
+    // ---------- /evaluations/{evaluationId} (Immutable AI fields; owner human-review updates & delete) ----------
+    match /evaluations/{evaluationId} {
+      allow get: if isValidId(evaluationId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(evaluationId)
+        && isValidEvaluation(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isVerified()
+        && isValidId(evaluationId)
+        && existing().ownerId == request.auth.uid
+        && isValidEvaluation(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().reviewedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'reviewStatus', 'humanOverallScore', 'humanCriterionScores', 'humanComment', 'reviewedAt', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(evaluationId) && existing().ownerId == request.auth.uid;
+    }
+
+    // ---------- /comparisons/{comparisonId} (Owner blind-pick update & delete) ----------
+    match /comparisons/{comparisonId} {
+      allow get: if isValidId(comparisonId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(comparisonId)
+        && isValidComparison(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isVerified()
+        && isValidId(comparisonId)
+        && existing().ownerId == request.auth.uid
+        && isValidComparison(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'humanPick', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(comparisonId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}
